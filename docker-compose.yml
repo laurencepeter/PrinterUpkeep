@@ -121,6 +121,9 @@ networks:
   #   docker inspect <supabase-db container> \
   #     --format '{{range $k,$v := .NetworkSettings.Networks}}net={{$k}} aliases={{$v.Aliases}}{{"\n"}}{{end}}'
   # and use the net= whose aliases include `supabase-db`.
+  # Set SUPABASE_NETWORK in Coolify's Environment Variables when deploying
+  # against a different Supabase resource (e.g. on a new server); the default is
+  # the original deployment's network.
   shared:
     external: true
-    name: ti95520ai7il5rwfwfy3sso1
+    name: ${SUPABASE_NETWORK:-ti95520ai7il5rwfwfy3sso1}
