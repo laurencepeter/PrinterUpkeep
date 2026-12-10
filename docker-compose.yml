@@ -53,6 +53,25 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
       SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-PrinterLogs}
+      # --- Single sign-on (Authentik / any OIDC provider) ---------------------
+      # SSO is enabled once OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_REDIRECT_URI are
+      # set in Coolify. See docs/SSO.md for the Authentik side.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      OIDC_BUTTON_LABEL: ${OIDC_BUTTON_LABEL:-Sign in with Authentik}
+      OIDC_ADMIN_GROUPS: ${OIDC_ADMIN_GROUPS:-}
+      OIDC_OFFICER_GROUPS: ${OIDC_OFFICER_GROUPS:-}
+      OIDC_VIEWER_GROUPS: ${OIDC_VIEWER_GROUPS:-}
+      OIDC_DEFAULT_ROLE: ${OIDC_DEFAULT_ROLE:-viewer}
+      OIDC_AUTO_CREATE: ${OIDC_AUTO_CREATE:-true}
+      # Public URL of the web app incl. any path prefix, e.g. https://host/printerlogs/
+      APP_BASE_URL: ${APP_BASE_URL:-/}
+      # Set to false to allow SSO only (keep true until SSO is confirmed working).
+      LOCAL_LOGIN_ENABLED: ${LOCAL_LOGIN_ENABLED:-true}
+      # Largest backup ZIP accepted by Settings → Backup & restore.
+      BACKUP_MAX_MB: ${BACKUP_MAX_MB:-2048}
       ADMIN_USERNAME: admin
       # First-boot admin password — set in Coolify (falls back to ChangeMe123!).
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMe123!}
@@ -121,6 +140,9 @@ networks:
   #   docker inspect <supabase-db container> \
   #     --format '{{range $k,$v := .NetworkSettings.Networks}}net={{$k}} aliases={{$v.Aliases}}{{"\n"}}{{end}}'
   # and use the net= whose aliases include `supabase-db`.
+  # Set SUPABASE_NETWORK in Coolify's Environment Variables when deploying
+  # against a different Supabase resource (e.g. on a new server); the default is
+  # the original deployment's network.
   shared:
     external: true
-    name: ti95520ai7il5rwfwfy3sso1
+    name: ${SUPABASE_NETWORK:-ti95520ai7il5rwfwfy3sso1}

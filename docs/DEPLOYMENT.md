@@ -127,14 +127,39 @@ Nothing in the app assumes a scheme or hostname.
 
 ### Backups
 
-Two things hold state, both Docker volumes:
+State lives in two places: the `printerupkeep` schema in Postgres, and the
+uploaded documents (the `uploads` volume, or the Supabase Storage bucket when
+`STORAGE_DRIVER=supabase`).
 
-| Volume | Contents | Backup |
-|---|---|---|
-| `pgdata` | database | `docker compose exec db pg_dump -U printerupkeep printerupkeep > backup.sql` (nightly cron) |
-| `uploads` | ticket attachments | file-level copy of the volume (e.g. `docker run --rm -v printerupkeep_uploads:/u -v /backup:/b alpine tar czf /b/uploads.tgz /u`) |
+**Application backup (recommended for moving servers).** Settings → *Backup &
+restore* (admins only):
 
-Restore = restore the SQL dump + the uploads tree; containers are stateless.
+| Action | What you get |
+|---|---|
+| Download full backup (ZIP) | `manifest.json`, `data/<table>.json` for **every** table (users, printers, tickets, stage history, notes, quotations, requisitions + items, approvals, POs, delivery notes, consumables, audit log, notifications, settings, …) and `files/<fileId>__<name>` for every uploaded document |
+| Download all data (Excel) | one sheet per table, for people to read (no documents, no password hashes) |
+| Restore from backup… | uploads the ZIP and **replaces all data**; documents are written back and re-attached to their tickets by ID. Requires typing `REPLACE`. |
+
+Moving to a new server: deploy the app there (migrations run on first start
+and create an empty schema plus the bootstrap admin), sign in as that admin,
+restore the ZIP, then sign in again with an account from the backup. Same
+endpoints for scripting: `GET /api/backup/export?format=zip|xlsx`,
+`POST /api/backup/import` (multipart `file` + `confirm=REPLACE`).
+
+The ZIP contains password hashes and every document — store it encrypted and
+delete copies you no longer need. A backup can only be restored on the same or
+a newer app version. Behind an outer reverse proxy, raise its upload limit for
+`/api/backup/` (e.g. `client_max_body_size 2048m;` and
+`proxy_read_timeout 900s;` in the NPM custom location); the bundled web nginx
+already allows this.
+
+**Database-level backup (nightly).** With Supabase/Postgres:
+
+```bash
+docker exec <supabase-db-container> pg_dump -U supabase_admin -d postgres -n printerupkeep -Fc > printerupkeep-$(date +%F).dump
+```
+
+plus a file-level copy of the `uploads` volume (or the storage bucket).
 
 ### Updating
 
@@ -157,6 +182,12 @@ docker compose up -d --build     # migrations apply automatically
 |---|---|---|
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | see compose | PostgreSQL connection |
 | `DB_POOL_SIZE` | 10 | API connection pool |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI` | — | Single sign-on; see [SSO.md](SSO.md) |
+| `OIDC_ADMIN_GROUPS` / `OIDC_OFFICER_GROUPS` / `OIDC_VIEWER_GROUPS` | — | IdP groups → app roles (comma-separated) |
+| `OIDC_DEFAULT_ROLE` / `OIDC_AUTO_CREATE` / `OIDC_BUTTON_LABEL` | viewer / true / Sign in with Authentik | SSO account defaults |
+| `APP_BASE_URL` | `/` | Public URL of the web app incl. path prefix; SSO returns here |
+| `LOCAL_LOGIN_ENABLED` | true | Password sign-in; `false` = SSO only |
+| `BACKUP_MAX_MB` | 2048 | Largest backup ZIP accepted for restore |
 | `PORT` | 8080 | API listen port (internal) |
 | `JWT_SECRET` | — | **Required.** Signing key for tokens |
 | `JWT_TTL` | 12h | Token lifetime |

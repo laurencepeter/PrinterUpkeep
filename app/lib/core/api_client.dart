@@ -53,11 +53,24 @@ class ApiClient {
     return res.data;
   }
 
-  Future<dynamic> upload(String path, MultipartFile file) async {
-    final res = await _dio.post(
+  /// Multipart upload (field `file`), with optional extra form fields. Use
+  /// [method] 'PUT' for endpoints that replace a resource, and [timeout] for
+  /// slow server-side work such as restoring a backup.
+  Future<dynamic> upload(
+    String path,
+    MultipartFile file, {
+    Map<String, String> fields = const {},
+    String method = 'POST',
+    Duration? timeout,
+  }) async {
+    final res = await _dio.request(
       path,
-      data: FormData.fromMap({'file': file}),
-      options: _auth,
+      data: FormData.fromMap({...fields, 'file': file}),
+      options: _auth.copyWith(
+        method: method,
+        sendTimeout: timeout,
+        receiveTimeout: timeout,
+      ),
     );
     return res.data;
   }

@@ -15,6 +15,13 @@ export const pool = new Pool({
   options: `-c search_path=${config.db.schema},public`,
 });
 
+// An idle pooled connection can be cut by a database restart, failover or
+// network blip. Without this listener Node treats that as fatal and the API
+// exits; with it the broken client is discarded and the next query reconnects.
+pool.on('error', (err) => {
+  console.error('[db] idle connection lost:', err.message);
+});
+
 /**
  * Wait until the database is reachable before proceeding. On a fresh deploy the
  * app can start before Docker's embedded DNS / an external network attachment

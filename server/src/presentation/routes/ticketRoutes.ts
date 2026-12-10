@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import PDFDocument from 'pdfkit';
 import { settingsRepo } from '../../infrastructure/repositories/lookupRepo';
 import { asyncHandler, requireAuth, writeAccess } from '../middleware';
 import { ticketService } from '../../application/ticketService';
@@ -8,7 +7,7 @@ import { ticketRepo, TicketFilters } from '../../infrastructure/repositories/tic
 import { procurementRepo } from '../../infrastructure/repositories/procurementRepo';
 import { auditRepo } from '../../infrastructure/repositories/auditRepo';
 import { NotFoundError } from '../../domain/errors';
-import { renderRequisitionForm } from '../../application/requisitionForm';
+import { newRequisitionDocument, renderRequisitionForm } from '../../application/requisitionForm';
 
 export const ticketRoutes = Router();
 ticketRoutes.use(requireAuth);
@@ -258,15 +257,26 @@ ticketRoutes.get(
     );
     if (!requisition) throw new Error('Requisition not found');
 
-    const [govName, ministry, orgName, vatRate, logoBase64] = await Promise.all([
+    const [govName, ministry, orgName, vatRate, logoBase64, bannerBase64, footerBase64] = await Promise.all([
       settingsRepo.get('org_gov_name'),
       settingsRepo.get('org_ministry'),
       settingsRepo.get('org_name'),
       settingsRepo.get('vat_rate'),
       settingsRepo.get('org_logo'),
+      settingsRepo.get('org_banner'),
+      settingsRepo.get('org_footer'),
     ]);
+    const settings = {
+      govName: govName ?? 'Government of the Republic of Trinidad and Tobago',
+      ministry: ministry ?? 'Ministry of Rural Development and Local Government',
+      orgName: orgName ?? 'ICT Department',
+      vatRate: parseFloat(vatRate ?? '12.5') || 12.5,
+      logoBase64: logoBase64 ?? undefined,
+      bannerBase64: bannerBase64 ?? undefined,
+      footerBase64: footerBase64 ?? undefined,
+    };
 
-    const doc = new PDFDocument({ margin: 40, size: 'A4' });
+    const doc = newRequisitionDocument(settings);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${requisition.requisition_number}.pdf"`);
     doc.pipe(res);
@@ -274,13 +284,7 @@ ticketRoutes.get(
     renderRequisitionForm(doc, {
       requisition,
       ticket: detail.ticket as Record<string, unknown>,
-      settings: {
-        govName: govName ?? 'Government of the Republic of Trinidad and Tobago',
-        ministry: ministry ?? 'Ministry of Rural Development and Local Government',
-        orgName: orgName ?? 'ICT Department',
-        vatRate: parseFloat(vatRate ?? '12.5') || 12.5,
-        logoBase64: logoBase64 ?? undefined,
-      },
+      settings,
     });
     doc.end();
   }),

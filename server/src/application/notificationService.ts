@@ -1,4 +1,4 @@
-import { query } from '../db/pool';
+import { pool, query } from '../db/pool';
 import { notificationRepo } from '../infrastructure/repositories/notificationRepo';
 import { settingsRepo } from '../infrastructure/repositories/lookupRepo';
 import {
@@ -14,7 +14,30 @@ import {
  * are configurable in settings (overdue_days, vendor_delay_days).
  */
 export const notificationService = {
+  /**
+   * Run the scan unless another API replica is already running it. The scan
+   * checks-then-inserts, so two concurrent runs could raise duplicate alerts;
+   * a Postgres advisory lock (held on one pooled connection for the duration)
+   * makes it single-flight across every replica sharing the database.
+   */
   async scan(): Promise<void> {
+    const client = await pool.connect();
+    try {
+      const { rows } = await client.query<{ locked: boolean }>(
+        `SELECT pg_try_advisory_lock(hashtext('printerupkeep_notification_scan')) AS locked`,
+      );
+      if (!rows[0]?.locked) return;
+      try {
+        await this.scanNow();
+      } finally {
+        await client.query(`SELECT pg_advisory_unlock(hashtext('printerupkeep_notification_scan'))`);
+      }
+    } finally {
+      client.release();
+    }
+  },
+
+  async scanNow(): Promise<void> {
     const overdueDays = await settingsRepo.getInt('overdue_days', 7);
     const vendorDelayDays = await settingsRepo.getInt('vendor_delay_days', 5);
 

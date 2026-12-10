@@ -60,6 +60,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     });
     return;
   }
+  // Upload problems (file too large, unexpected field, …) are the client's to fix.
+  if ((err as { name?: string })?.name === 'MulterError') {
+    res.status(400).json({ error: { code: 'upload_error', message: (err as Error).message } });
+    return;
+  }
   // Unique-constraint violations surface as friendly conflicts.
   const pgErr = err as { code?: string; detail?: string; message?: string };
   if (pgErr.code === '23505') {
