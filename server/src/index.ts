@@ -17,6 +17,7 @@ import { dashboardRoutes } from './presentation/routes/dashboardRoutes';
 import { reportRoutes } from './presentation/routes/reportRoutes';
 import { exportRoutes } from './presentation/routes/exportRoutes';
 import { fileRoutes } from './presentation/routes/fileRoutes';
+import { backupRoutes } from './presentation/routes/backupRoutes';
 import { auditRoutes, notificationRoutes, settingsRoutes } from './presentation/routes/miscRoutes';
 
 async function main(): Promise<void> {
@@ -41,6 +42,7 @@ async function main(): Promise<void> {
   app.use('/api/reports', reportRoutes);
   app.use('/api/export', exportRoutes);
   app.use('/api/files', fileRoutes);
+  app.use('/api/backup', backupRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/audit-logs', auditRoutes);
   app.use('/api/settings', settingsRoutes);

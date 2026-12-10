@@ -75,12 +75,50 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  /// Finish single sign-on: swap the one-time code from the SSO redirect for
+  /// an API token.
+  Future<void> loginWithSsoCode(String code) async {
+    state = const AuthState(loading: true);
+    try {
+      final data = await _api.post('/api/auth/oidc/exchange', body: {'code': code});
+      _api.token = data['token'];
+      (await SharedPreferences.getInstance()).setString('token', data['token']);
+      state = AuthState(user: AuthUser.fromJson(data['user']));
+    } catch (e) {
+      state = AuthState(error: ApiClient.errorMessage(e));
+    }
+  }
+
+  /// Show an error on the login screen (e.g. one reported by the SSO redirect).
+  void showError(String message) => state = AuthState(error: message);
+
   Future<void> logout() async {
     _api.token = null;
     (await SharedPreferences.getInstance()).remove('token');
     state = const AuthState();
   }
 }
+
+/// Sign-in options offered by the server: password and/or SSO.
+class LoginProviders {
+  const LoginProviders({required this.local, this.ssoLabel});
+  final bool local;
+  final String? ssoLabel;
+}
+
+final loginProvidersProvider = FutureProvider<LoginProviders>((ref) async {
+  try {
+    final data = await ref.read(apiProvider).get('/api/auth/providers');
+    final sso = data['sso'];
+    return LoginProviders(
+      local: data['local'] != false,
+      ssoLabel: sso is Map ? '${sso['label'] ?? 'Sign in with SSO'}' : null,
+    );
+  } catch (_) {
+    // Older API or network hiccup: fall back to the password form.
+    return const LoginProviders(local: true);
+  }
+});
 
 // --- Lookups (dropdown data) --------------------------------------------------
 

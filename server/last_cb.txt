@@ -1,0 +1,1 @@
+http://localhost:8000/printerlogs/login?sso_code=llU0AKtTMyPonuWGZFdUy67eLJ8N5MstfpO2pexHrQI

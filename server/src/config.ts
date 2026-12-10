@@ -10,6 +10,14 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
+function csv(value?: string): string[] {
+  return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+}
+
+function withTrailingSlash(url: string): string {
+  return url.endsWith('/') ? url : `${url}/`;
+}
+
 export const config = {
   env: process.env.NODE_ENV ?? 'development',
   port: parseInt(process.env.PORT ?? '8080', 10),
@@ -31,7 +39,36 @@ export const config = {
   auth: {
     jwtSecret: required('JWT_SECRET', 'change-me-in-production'),
     tokenTtl: process.env.JWT_TTL ?? '12h',
+    // Username/password sign-in. Keep it on until SSO is confirmed working (it
+    // is the break-glass way in if the identity provider is down).
+    localLoginEnabled: (process.env.LOCAL_LOGIN_ENABLED ?? 'true').toLowerCase() !== 'false',
   },
+
+  // Single sign-on via OpenID Connect (e.g. Authentik). Enabled when issuer +
+  // client id + redirect URI are all set.
+  oidc: {
+    // Authentik: https://<authentik-host>/application/o/<app-slug>/
+    issuer: process.env.OIDC_ISSUER ?? '',
+    clientId: process.env.OIDC_CLIENT_ID ?? '',
+    clientSecret: process.env.OIDC_CLIENT_SECRET ?? '',
+    // Must match the Redirect URI registered in the IdP exactly, e.g.
+    // https://<app-host>/api/auth/oidc/callback
+    redirectUri: process.env.OIDC_REDIRECT_URI ?? '',
+    scopes: process.env.OIDC_SCOPES ?? 'openid profile email',
+    buttonLabel: process.env.OIDC_BUTTON_LABEL ?? 'Sign in with Authentik',
+    // Claim holding the user's groups (Authentik's profile scope sends `groups`).
+    groupsClaim: process.env.OIDC_GROUPS_CLAIM ?? 'groups',
+    adminGroups: csv(process.env.OIDC_ADMIN_GROUPS),
+    officerGroups: csv(process.env.OIDC_OFFICER_GROUPS),
+    viewerGroups: csv(process.env.OIDC_VIEWER_GROUPS),
+    defaultRole: (process.env.OIDC_DEFAULT_ROLE ?? 'viewer') as 'admin' | 'ict_officer' | 'viewer',
+    // Create an account on first SSO sign-in (otherwise an admin must create it).
+    autoCreate: (process.env.OIDC_AUTO_CREATE ?? 'true').toLowerCase() !== 'false',
+  },
+
+  // Public URL of the web app (with any path prefix, e.g. https://host/printerlogs/).
+  // The SSO callback sends the browser back here.
+  appBaseUrl: withTrailingSlash(process.env.APP_BASE_URL ?? '/'),
 
   uploads: {
     dir: process.env.UPLOAD_DIR ?? './uploads',

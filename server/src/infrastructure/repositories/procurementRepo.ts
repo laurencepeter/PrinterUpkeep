@@ -137,7 +137,7 @@ export const procurementRepo = {
       if (!item || !String(item.description ?? '').trim()) continue;
       await client.query(
         `INSERT INTO requisition_items (requisition_id, sort_order, quantity, unit, description, unit_price)
-         VALUES ($1, $2, COALESCE($3, 1), $4, $5, COALESCE($6, 0))`,
+         VALUES ($1, $2, COALESCE($3::numeric, 1), $4, $5, COALESCE($6::numeric, 0))`,
         [
           requisitionId, order++, item.quantity ?? null, item.unit ?? null,
           String(item.description).trim(), item.unitPrice ?? null,
